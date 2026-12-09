@@ -29,6 +29,7 @@ third_party/
 outputs/masks/
 outputs/cutouts/
 outputs/overlays/
+outputs/demo/
 
 # Temporary / OS files
 .DS_Store
