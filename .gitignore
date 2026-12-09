@@ -1,0 +1,30 @@
+# Python & Virtual Environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Model weights & caches
+weights/
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.bin
+*.onnx
+.cache/
+
+# Large evaluation datasets (downloaded via setup / eval scripts)
+data/eval/
+*.zip
+*.tar.gz
+
+# Cloned third_party repos (cloned by setup.sh with pinned commits)
+third_party/
+
+# Temporary / OS files
+.DS_Store
+*.log

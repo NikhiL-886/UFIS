@@ -1,0 +1,52 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.13, pytest-9.2.0, pluggy-1.7.0 -- /home/mikasa/Projects/UFIS/unified-fine-segmentation/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/mikasa/Projects/UFIS/unified-fine-segmentation
+plugins: anyio-4.16.0
+collecting ... collected 10 items
+
+tests/test_ufis.py::test_imports PASSED
+tests/test_ufis.py::test_model_load Loading weights:   0%|          | 0/586 [00:00<?, ?it/s]Loading weights: 100%|██████████| 586/586 [00:00<00:00, 10193.69it/s]
+<All keys matched successfully>
+Device=cuda, load_times={'birefnet': 0.706, 'hq_sam': 0.399}
+PASSED
+tests/test_ufis.py::test_inference_shape PASSED
+tests/test_ufis.py::test_not_degenerate PASSED
+tests/test_ufis.py::test_cutout PASSED
+tests/test_ufis.py::test_box_prompt PASSED
+tests/test_ufis.py::test_cli PASSED
+tests/test_ufis.py::test_video PASSED
+tests/test_ufis.py::test_eval_metrics PASSED
+tests/test_ufis.py::test_app_smoke PASSED
+
+=============================== warnings summary ===============================
+tests/test_ufis.py::test_imports
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/.venv/lib/python3.11/site-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+    warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+
+tests/test_ufis.py::test_imports
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/.venv/lib/python3.11/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+    warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+
+tests/test_ufis.py::test_imports
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_5m_224 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_5m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_ufis.py::test_imports
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_11m_224 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_11m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_ufis.py::test_imports
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_21m_224 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_21m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_ufis.py::test_imports
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_21m_384 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_21m_384. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_ufis.py::test_imports
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_21m_512 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_21m_512. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 10 passed, 7 warnings in 18.61s ========================
