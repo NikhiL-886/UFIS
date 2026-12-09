@@ -25,6 +25,11 @@ data/eval/
 # Cloned third_party repos (cloned by setup.sh with pinned commits)
 third_party/
 
+# Large generated per-image output dumps (keep comparisons/, video/, and eval tables)
+outputs/masks/
+outputs/cutouts/
+outputs/overlays/
+
 # Temporary / OS files
 .DS_Store
 *.log
