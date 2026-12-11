@@ -1,12 +1,14 @@
-"""Command-line interface for Unified Fine Image Segmentation."""
+"""Command-line interface for Unified Fine Image & Text-Prompted Video Segmentation."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from .pipeline import save_outputs, segment
+from .text_video import run_text_video
 
 
 def _parse_box(box_str: str | None) -> list[float] | None:
@@ -37,7 +39,55 @@ def _parse_labels(lbl_str: str | None) -> list[int] | None:
     return [int(x.strip()) for x in lbl_str.split(",") if x.strip()]
 
 
+def _video_text_main(argv: list[str]) -> None:
+    parser = argparse.ArgumentParser(
+        prog="python -m src.cli video-text",
+        description="Text-prompted video segmentation (Grounding DINO + SAM 2.1 tracking)",
+    )
+    parser.add_argument("--input", required=True, help="Input video file path")
+    parser.add_argument("--prompt", required=True, help="Natural-language object prompt")
+    parser.add_argument("--output", default=None, help="Output directory (default: outputs/text_video/<run_id>)")
+    parser.add_argument("--box-threshold", type=float, default=0.35, help="Grounding DINO box confidence threshold")
+    parser.add_argument("--text-threshold", type=float, default=0.25, help="Grounding DINO text similarity threshold")
+    parser.add_argument("--redetect-every", type=int, default=30, help="Keyframe re-detection interval")
+    parser.add_argument("--max-frames", type=int, default=None, help="Optional max extracted frames")
+    parser.add_argument("--max-res", type=int, default=960, help="Max longer side for SAM 2 processing")
+    parser.add_argument("--stride", type=int, default=1, help="Frame sampling stride")
+    parser.add_argument(
+        "--refine",
+        choices=["none", "hqsam", "birefnet"],
+        default="none",
+        help="Optional per-frame crop edge refinement",
+    )
+    parser.add_argument(
+        "--parser",
+        choices=["rules", "llm"],
+        default="rules",
+        help="Prompt parser backend (default: offline rules)",
+    )
+    args = parser.parse_args(argv)
+
+    result = run_text_video(
+        input_path=args.input,
+        prompt=args.prompt,
+        output_dir=args.output,
+        box_threshold=args.box_threshold,
+        text_threshold=args.text_threshold,
+        redetect_every=args.redetect_every,
+        max_frames=args.max_frames,
+        max_resolution=args.max_res,
+        stride=args.stride,
+        refine=args.refine,
+        parser=args.parser,
+    )
+    print(json.dumps(result, indent=2))
+
+
 def main() -> None:
+    if len(sys.argv) > 1 and sys.argv[1] == "video-text":
+        _video_text_main(sys.argv[2:])
+        return
+
     parser = argparse.ArgumentParser(description="Unified Fine Image Segmentation CLI")
     parser.add_argument("--input", required=True, help="Input image path")
     parser.add_argument("--output", required=True, help="Output directory")

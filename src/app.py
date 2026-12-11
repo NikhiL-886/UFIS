@@ -1,7 +1,8 @@
-"""Gradio demo app for Unified Fine Image Segmentation."""
+"""Gradio demo app for Unified Fine Image & Text-Prompted Video Segmentation."""
 
 from __future__ import annotations
 
+import json
 import tempfile
 from pathlib import Path
 
@@ -10,7 +11,10 @@ import gradio as gr
 import numpy as np
 from PIL import Image
 
+from .config import DATA_DIR, SAMPLES_DIR
 from .pipeline import create_comparison_grid, get_pipeline
+from .prompt_parser import parse
+from .text_video import run_text_video
 from .video import process_video
 
 
@@ -139,7 +143,59 @@ def _run_compare(image: np.ndarray | None, box_str: str):
     return np.array(grid), note
 
 
-def _run_video(video_path: str | None, max_frames: int):
+def _run_text_video(
+    video_path: str | None,
+    prompt_text: str,
+    box_threshold: float,
+    text_threshold: float,
+    redetect_every: int,
+    max_frames: int,
+    max_resolution: int,
+    stride: int,
+    refine: str,
+):
+    if not video_path:
+        return "", "Upload a short MP4/WebM clip first.", None, None, [], None
+    try:
+        parsed = parse(prompt_text)
+    except Exception as exc:
+        return "", f"Prompt error: {exc}", None, None, [], None
+
+    parsed_str = ", ".join(parsed)
+    try:
+        res = run_text_video(
+            input_path=video_path,
+            prompt=prompt_text,
+            box_threshold=float(box_threshold),
+            text_threshold=float(text_threshold),
+            redetect_every=int(redetect_every),
+            max_frames=int(max_frames) if max_frames and max_frames > 0 else None,
+            max_resolution=int(max_resolution),
+            stride=int(stride),
+            refine=refine,
+        )
+    except Exception as exc:
+        return parsed_str, f"Error: {exc}", None, None, [], None
+
+    rows = [
+        [t["id"], t["phrase"], t["first_frame"], t["last_frame"], t["mean_confidence"]]
+        for t in res["tracks"]
+    ]
+    status = (
+        f"{res['message']} | Avg FPS: {res['avg_fps']} | Peak VRAM: {res['peak_vram_gb']} GB "
+        f"| Timings(s): {res['timings']}"
+    )
+    return (
+        parsed_str,
+        status,
+        res["outputs"]["overlay_mp4"],
+        res["outputs"]["cutout_mp4"],
+        rows,
+        res["outputs"]["masks_zip"],
+    )
+
+
+def _run_baseline_video(video_path: str | None, max_frames: int):
     if not video_path:
         return None, "Upload a short MP4/WebM clip first."
     tmp_dir = Path(tempfile.mkdtemp(prefix="ufis_vid_"))
@@ -148,22 +204,48 @@ def _run_video(video_path: str | None, max_frames: int):
         input_path=video_path,
         output_path=out_mp4,
         max_frames=int(max_frames) if max_frames and max_frames > 0 else None,
+        text_prompt=None,
+        output_style="cutout",
     )
     summary = (
-        f"Frames: {stats['num_frames']} | Source FPS: {stats['fps_source']} | "
+        f"Mode: BiRefNet (Auto Baseline) | Frames: {stats['num_frames']} | Source FPS: {stats['fps_source']} | "
         f"Avg Inference FPS: {stats['avg_fps']} | Elapsed: {stats['elapsed_s']}s | "
         f"Limitation: {stats['temporal_consistency']}"
     )
     return str(out_mp4), summary
 
 
+def _load_text_video_examples() -> list[list]:
+    json_path = DATA_DIR / "samples" / "video_prompts.json"
+    if json_path.exists():
+        try:
+            data = json.loads(json_path.read_text(encoding="utf-8"))
+            rows = []
+            for entry in data:
+                vid_file = Path(entry["video"])
+                if not vid_file.is_absolute():
+                    vid_file = SAMPLES_DIR.parent.parent / vid_file
+                if vid_file.exists():
+                    for pr in entry.get("prompts", [])[:1]:
+                        rows.append([str(vid_file), pr, 0.35, 0.25, 30, 150, 960, 1, "none"])
+            if rows:
+                return rows
+        except Exception:
+            pass
+    default_vid = SAMPLES_DIR / "video" / "sample_clip.mp4"
+    if default_vid.exists():
+        return [[str(default_vid), "the boy and bicycle", 0.35, 0.25, 30, 150, 960, 1, "none"]]
+    return []
+
+
 def build_app() -> gr.Blocks:
-    """Build the 4-tab Gradio Blocks interface."""
+    """Build the 5-tab Gradio Blocks interface."""
     with gr.Blocks(title="Unified Fine Image Segmentation") as demo:
         gr.Markdown(
-            "# Unified Fine Image Segmentation\n"
-            "Integrating **BiRefNet** (automatic high-resolution / matting-style segmentation) "
-            "with **HQ-SAM** & **SAM** (promptable box/point refinement)."
+            "# Unified Fine Image & Video Segmentation\n"
+            "Integrating **BiRefNet** (automatic high-resolution segmentation), "
+            "**HQ-SAM** & **SAM** (promptable image refinement), and "
+            "**Grounding DINO + SAM 2.1** (text-prompted video tracking)."
         )
 
         with gr.Tab("Auto segmentation"):
@@ -262,16 +344,82 @@ def build_app() -> gr.Blocks:
                     cmp_out = gr.Image(label="Comparison Grid", type="numpy")
             cmp_btn.click(_run_compare, inputs=[cmp_in, cmp_box], outputs=[cmp_out, cmp_info])
 
-        with gr.Tab("Video"):
+        with gr.Tab("Text-prompt video"):
+            with gr.Row():
+                with gr.Column(scale=1):
+                    tv_in = gr.Video(label="Input Video Clip (5-10s recommended)")
+                    tv_prompt = gr.Textbox(
+                        label="Free-Text Prompt",
+                        placeholder="e.g. the red car and the person, segment the brown dog",
+                        value="boy and bicycle",
+                    )
+                    tv_box_thresh = gr.Slider(0.10, 0.80, value=0.35, step=0.05, label="Box Threshold")
+                    tv_text_thresh = gr.Slider(0.10, 0.80, value=0.25, step=0.05, label="Text Threshold")
+                    tv_redetect = gr.Slider(5, 120, value=30, step=5, label="Re-detect Every (frames)")
+                    tv_max_frames = gr.Slider(10, 600, value=150, step=10, label="Max Frames")
+                    tv_max_res = gr.Slider(320, 1280, value=960, step=64, label="Max Longer Side (px)")
+                    tv_stride = gr.Slider(1, 5, value=1, step=1, label="Frame Stride")
+                    tv_refine = gr.Dropdown(
+                        choices=["none", "hqsam", "birefnet"],
+                        value="none",
+                        label="Edge Refinement",
+                    )
+                    tv_btn = gr.Button("Run Text-Prompt Video Segmentation", variant="primary")
+                    tv_parsed = gr.Textbox(label="Parsed Target Phrases", interactive=False)
+                    tv_status = gr.Textbox(label="Run Status & Timings", interactive=False)
+                with gr.Column(scale=2):
+                    with gr.Row():
+                        tv_overlay = gr.Video(label="Overlay Video (ID + Phrase)")
+                        tv_cutout = gr.Video(label="Cutout Video")
+                    tv_table = gr.Dataframe(
+                        headers=["ID", "Phrase", "First Frame", "Last Frame", "Mean Confidence"],
+                        label="Tracked Objects",
+                        interactive=False,
+                    )
+                    tv_zip = gr.File(label="Download Masks (.zip)")
+            tv_btn.click(
+                _run_text_video,
+                inputs=[
+                    tv_in,
+                    tv_prompt,
+                    tv_box_thresh,
+                    tv_text_thresh,
+                    tv_redetect,
+                    tv_max_frames,
+                    tv_max_res,
+                    tv_stride,
+                    tv_refine,
+                ],
+                outputs=[tv_parsed, tv_status, tv_overlay, tv_cutout, tv_table, tv_zip],
+            )
+            _tv_examples = _load_text_video_examples()
+            if _tv_examples:
+                gr.Examples(
+                    examples=_tv_examples,
+                    inputs=[
+                        tv_in,
+                        tv_prompt,
+                        tv_box_thresh,
+                        tv_text_thresh,
+                        tv_redetect,
+                        tv_max_frames,
+                        tv_max_res,
+                        tv_stride,
+                        tv_refine,
+                    ],
+                    label="Sample Clips & Prompts",
+                )
+
+        with gr.Tab("Video (no prompt, baseline)"):
             with gr.Row():
                 with gr.Column(scale=1):
                     vid_in = gr.Video(label="Input Video Clip (5-10s recommended)")
                     vid_max_frames = gr.Number(value=150, precision=0, label="Max Frames (0 = all)")
-                    vid_btn = gr.Button("Segment Video Frame-by-Frame", variant="primary")
+                    vid_btn = gr.Button("Segment Video Frame-by-Frame (BiRefNet Baseline)", variant="primary")
                     vid_info = gr.Textbox(label="Video Stats", interactive=False)
                 with gr.Column(scale=1):
                     vid_out = gr.Video(label="Cutout Video Output")
-            vid_btn.click(_run_video, inputs=[vid_in, vid_max_frames], outputs=[vid_out, vid_info])
+            vid_btn.click(_run_baseline_video, inputs=[vid_in, vid_max_frames], outputs=[vid_out, vid_info])
 
     return demo
 

@@ -1,0 +1,4 @@
+clip,num_frames,baseline_ftf_iou,baseline_avg_fps,baseline_peak_vram_gb,elapsed_s
+horse_rider_clip.mp4,120,0.8657,5.95,1.17,20.177
+sample_clip.mp4,120,0.7765,6.21,1.17,19.336
+street_traffic_clip.mp4,120,0.5918,6.0,1.17,19.99

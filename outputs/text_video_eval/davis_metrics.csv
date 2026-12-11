@@ -1,0 +1,7 @@
+sequence,prompt,frames,J_iou,F_boundary,J_and_F,union_ftf_iou,num_tracks,id_switches,avg_fps,peak_vram_gb
+blackswan,black swan,50,0.9592,0.9864,0.9728,0.9487,1,0,4.99,2.222
+bmx-trees,person and bicycle,80,0.6941,0.9182,0.8061,0.6054,3,14,2.7,2.237
+camel,camel,90,0.8386,0.8662,0.8524,0.9053,2,0,3.37,2.224
+car-roundabout,car,75,0.7819,0.7887,0.7853,0.9376,11,0,1.27,2.233
+cows,cow,104,0.9525,0.9487,0.9506,0.9203,1,0,5.23,2.224
+dog,dog,60,0.9586,0.9903,0.9745,0.7889,1,0,5.16,2.221

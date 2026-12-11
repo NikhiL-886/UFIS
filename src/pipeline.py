@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gc
+import re
 import sys
 import time
 from contextlib import nullcontext
@@ -15,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 import torch
 from torchvision import transforms
 
-from .config import BIREFNET_DIR, HF_CACHE_DIR, RuntimeConfig, SAM_HQ_DIR
+from .config import BIREFNET_DIR, HF_CACHE_DIR, RuntimeConfig, SAM_HQ_DIR, WEIGHTS_DIR
 
 # Ensure third_party repositories are importable without modifying them.
 for _tp_dir in (str(BIREFNET_DIR), str(SAM_HQ_DIR)):
@@ -117,6 +118,10 @@ class SegmentationPipeline:
         self._hq_predictor: SamPredictor | None = None
         self._sam = None
         self._sam_predictor: SamPredictor | None = None
+        self._yoloe = None
+        self._yoloe_classes: tuple[str, ...] | None = None
+        self._florence_model = None
+        self._florence_processor = None
         self._active_on_gpu: str | None = None
         self.load_times: dict[str, float] = {}
 
@@ -130,6 +135,8 @@ class SegmentationPipeline:
             ("birefnet", self._birefnet),
             ("hq_sam", self._hq_sam),
             ("sam", self._sam),
+            ("yoloe", self._yoloe),
+            ("florence", self._florence_model),
         ):
             if name != keep and model is not None:
                 model.to("cpu")
@@ -209,6 +216,359 @@ class SegmentationPipeline:
         self._active_on_gpu = "sam" if self.config.device == "cuda" else None
         assert self._sam_predictor is not None
         return self._sam_predictor
+
+    def load_yoloe(self) -> Any:
+        """Load open-vocabulary YOLOE detector for text-prompted box proposals."""
+        if self._yoloe is None:
+            from ultralytics import YOLOE, settings
+
+            t0 = time.perf_counter()
+            self._offload_others("yoloe")
+            WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
+            settings.update({"weights_dir": str(WEIGHTS_DIR)})
+            ckpt = self.config.yoloe_checkpoint
+            model = YOLOE(str(ckpt))
+            self._yoloe = model
+            self._yoloe_classes = None
+            self.load_times["yoloe"] = round(time.perf_counter() - t0, 3)
+
+        self._offload_others("yoloe")
+        self._yoloe.to(self.config.device)
+        self._active_on_gpu = "yoloe" if self.config.device == "cuda" else None
+        return self._yoloe
+
+    def load_florence2(self) -> tuple[Any, Any]:
+        """Load Florence-2 Vision-Language Model for referring-expression & OVD grounding."""
+        if self._florence_model is None or self._florence_processor is None:
+            from transformers import AutoProcessor, Florence2ForConditionalGeneration
+
+            t0 = time.perf_counter()
+            self._offload_others("florence")
+            HF_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            dtype = torch.float16 if (self.config.device == "cuda" and self.config.use_fp16) else torch.float32
+            model_id = self.config.florence_model_id
+            try:
+                proc = AutoProcessor.from_pretrained(model_id, cache_dir=str(HF_CACHE_DIR), local_files_only=True)
+                model = Florence2ForConditionalGeneration.from_pretrained(
+                    model_id, torch_dtype=dtype, cache_dir=str(HF_CACHE_DIR), local_files_only=True
+                )
+            except Exception:
+                proc = AutoProcessor.from_pretrained(model_id, cache_dir=str(HF_CACHE_DIR))
+                model = Florence2ForConditionalGeneration.from_pretrained(
+                    model_id, torch_dtype=dtype, cache_dir=str(HF_CACHE_DIR)
+                )
+            model.eval()
+            self._florence_processor = proc
+            self._florence_model = model
+            self.load_times["florence"] = round(time.perf_counter() - t0, 3)
+
+        self._offload_others("florence")
+        self._florence_model.to(self.config.device)
+        self._active_on_gpu = "florence" if self.config.device == "cuda" else None
+        return self._florence_model, self._florence_processor
+
+    def _dedupe_boxes(
+        self,
+        dets: list[tuple[list[float], str, float]],
+        iou_thresh: float = 0.75,
+    ) -> list[tuple[list[float], str, float]]:
+        kept: list[tuple[list[float], str, float]] = []
+        for box, lbl, sc in dets:
+            if not any(self._box_iou(box, kb) >= iou_thresh for kb, _, _ in kept):
+                kept.append((box, lbl, sc))
+        return kept
+
+    @staticmethod
+    def _is_fullframe_box(box: list[float], width: int, height: int, max_ratio: float = 0.88) -> bool:
+        frame_area = float(max(1, width * height))
+        box_area = max(0.0, box[2] - box[0]) * max(0.0, box[3] - box[1])
+        return (box_area / frame_area) >= max_ratio
+
+    def _run_florence_phrase(
+        self,
+        image_pil: Image.Image,
+        phrase: str,
+        num_beams: int = 3,
+    ) -> list[tuple[list[float], str, float]]:
+        model, proc = self.load_florence2()
+        dtype = torch.float16 if (self.config.device == "cuda" and self.config.use_fp16) else torch.float32
+        w, h = image_pil.size
+
+        def _infer(task: str) -> list[tuple[list[float], str, float]]:
+            inputs = proc(text=task + phrase, images=image_pil, return_tensors="pt")
+            inputs = {
+                k: (v.to(self.config.device, dtype=dtype) if v.is_floating_point() else v.to(self.config.device))
+                for k, v in inputs.items()
+            }
+            with torch.no_grad():
+                ids = model.generate(
+                    input_ids=inputs["input_ids"],
+                    pixel_values=inputs["pixel_values"],
+                    max_new_tokens=128,
+                    num_beams=num_beams,
+                )
+            txt = proc.batch_decode(ids, skip_special_tokens=False)[0]
+            parsed = proc.post_process_generation(txt, task=task, image_size=(w, h))[task]
+            boxes = parsed.get("bboxes", [])
+            labels = parsed.get("bboxes_labels", parsed.get("labels", []))
+            out: list[tuple[list[float], str, float]] = []
+            for idx, b in enumerate(boxes):
+                box_f = [float(v) for v in b]
+                if self._is_fullframe_box(box_f, w, h):
+                    continue
+                lbl = labels[idx] if idx < len(labels) else phrase
+                out.append((box_f, str(lbl), 1.0))
+            return self._dedupe_boxes(out, iou_thresh=0.75)
+
+        dets = _infer("<OPEN_VOCABULARY_DETECTION>")
+        if not dets:
+            dets = _infer("<CAPTION_TO_PHRASE_GROUNDING>")
+        return dets
+
+    def describe_image(self, image_path: ImageInput) -> str:
+        """Generate a detailed natural-language caption of the image using Florence-2 VLM."""
+        image_pil = load_rgb_image(image_path)
+        model, proc = self.load_florence2()
+        dtype = torch.float16 if (self.config.device == "cuda" and self.config.use_fp16) else torch.float32
+        inputs = proc(text="<DETAILED_CAPTION>", images=image_pil, return_tensors="pt")
+        inputs = {
+            k: (v.to(self.config.device, dtype=dtype) if v.is_floating_point() else v.to(self.config.device))
+            for k, v in inputs.items()
+        }
+        with torch.no_grad():
+            ids = model.generate(
+                input_ids=inputs["input_ids"],
+                pixel_values=inputs["pixel_values"],
+                max_new_tokens=128,
+                num_beams=3,
+            )
+        txt = proc.batch_decode(ids, skip_special_tokens=False)[0]
+        return str(proc.post_process_generation(txt, task="<DETAILED_CAPTION>", image_size=image_pil.size)["<DETAILED_CAPTION>"])
+
+    def detect_vlm_boxes(
+        self,
+        image_rgb: np.ndarray,
+        text_prompt: str,
+        exclude_prompt: str | None = None,
+        num_beams: int = 3,
+    ) -> list[tuple[list[float], str, float]]:
+        """Detect bounding boxes for natural-language prompts via Florence-2 VLM."""
+        targets = [self._clean_nl_prompt(t) for t in self._parse_prompt_classes(text_prompt)]
+        targets = [t for t in targets if t]
+        if not targets:
+            raise ValueError("Provide a non-empty text prompt (e.g., 'the gold chain on the left').")
+        image_pil = Image.fromarray(image_rgb)
+        detections: list[tuple[list[float], str, float]] = []
+        for phrase in targets:
+            detections.extend(self._run_florence_phrase(image_pil, phrase, num_beams=num_beams))
+        detections = self._dedupe_boxes(detections, iou_thresh=0.75)
+
+        excludes = [self._clean_nl_prompt(t) for t in self._parse_prompt_classes(exclude_prompt)]
+        excludes = [t for t in excludes if t]
+        if excludes and detections:
+            excl_boxes: list[list[float]] = []
+            for ex in excludes:
+                excl_boxes.extend(b for b, _, _ in self._run_florence_phrase(image_pil, ex, num_beams=num_beams))
+            detections = [
+                (box, lbl, sc)
+                for box, lbl, sc in detections
+                if not any(self._box_iou(box, eb) >= 0.50 for eb in excl_boxes)
+            ]
+        return detections
+
+    @staticmethod
+    def _clean_nl_prompt(phrase: str) -> str:
+        """Strip conversational command wrappers (e.g. 'segment the ...') cleanly."""
+        s = phrase.strip().strip(".?!")
+        patterns = (
+            r"^(?:please\s+|can you\s+|could you\s+|would you\s+)+",
+            r"^(?:segment|find|detect|locate|highlight|extract|cut out|show me|mask|isolate)\s+",
+        )
+        changed = True
+        while changed:
+            changed = False
+            for pat in patterns:
+                new_s = re.sub(pat, "", s, flags=re.IGNORECASE).strip()
+                if new_s and new_s != s:
+                    s = new_s
+                    changed = True
+        return s
+
+    @staticmethod
+    def _parse_prompt_classes(prompt: str | None) -> list[str]:
+        if not prompt:
+            return []
+        return [part.strip() for part in prompt.split(",") if part.strip()]
+
+    @staticmethod
+    def _box_iou(a: list[float], b: list[float]) -> float:
+        ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+        ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+        inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+        if inter <= 0.0:
+            return 0.0
+        area_a = max(0.0, a[2] - a[0]) * max(0.0, a[3] - a[1])
+        area_b = max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
+        union = area_a + area_b - inter
+        return inter / union if union > 0.0 else 0.0
+
+    def _run_yoloe_classes(
+        self,
+        image_rgb: np.ndarray,
+        classes: list[str],
+        conf: float = 0.20,
+    ) -> list[tuple[list[float], str, float]]:
+        if not classes:
+            return []
+        model = self.load_yoloe()
+        cls_key = tuple(classes)
+        if self._yoloe_classes != cls_key:
+            model.set_classes(classes)
+            self._yoloe_classes = cls_key
+
+        res = model.predict(image_rgb, conf=conf, verbose=False)[0]
+        out: list[tuple[list[float], str, float]] = []
+        if res.boxes is None:
+            return out
+        for box in res.boxes:
+            cls_idx = int(box.cls[0])
+            label = classes[cls_idx] if 0 <= cls_idx < len(classes) else str(cls_idx)
+            score = float(box.conf[0])
+            xyxy = [float(v) for v in box.xyxy[0].tolist()]
+            out.append((xyxy, label, score))
+        return out
+
+    def detect_text_boxes(
+        self,
+        image_rgb: np.ndarray,
+        text_prompt: str,
+        exclude_prompt: str | None = None,
+        conf: float = 0.20,
+        exclude_iou: float = 0.55,
+    ) -> list[tuple[list[float], str, float]]:
+        """Detect bounding boxes matching `text_prompt`, filtering out `exclude_prompt` overlaps."""
+        targets = self._parse_prompt_classes(text_prompt)
+        if not targets:
+            raise ValueError("Provide a non-empty text prompt (e.g., 'police' or 'person').")
+        detections = self._run_yoloe_classes(image_rgb, targets, conf=conf)
+        excludes = self._parse_prompt_classes(exclude_prompt)
+        if excludes and detections:
+            excl_dets = self._run_yoloe_classes(image_rgb, excludes, conf=max(0.12, conf * 0.75))
+            excl_boxes = [b for b, _, _ in excl_dets]
+            detections = [
+                (box, lbl, sc)
+                for box, lbl, sc in detections
+                if not any(self._box_iou(box, eb) >= exclude_iou for eb in excl_boxes)
+            ]
+        return detections
+
+    def segment_from_boxes(
+        self,
+        image_rgb: np.ndarray,
+        boxes: list[list[float]],
+        backend: str = "hq_sam",
+        hq_token_only: bool = True,
+    ) -> np.ndarray:
+        """Segment all bounding boxes on `image_rgb` with a single image embedding and union masks."""
+        h, w = image_rgb.shape[:2]
+        if not boxes:
+            return np.zeros((h, w), dtype=np.float32)
+
+        predictor = self.load_hq_sam() if backend == "hq_sam" else self.load_sam()
+        predictor.set_image(image_rgb)
+        union_mask = np.zeros((h, w), dtype=np.float32)
+
+        for box in boxes:
+            kwargs: dict[str, Any] = {
+                "point_coords": None,
+                "point_labels": None,
+                "box": np.asarray(box, dtype=np.float32),
+                "multimask_output": False,
+                "return_logits": True,
+            }
+            if backend == "hq_sam":
+                kwargs["hq_token_only"] = hq_token_only
+            with torch.no_grad():
+                logits, _, _ = predictor.predict(**kwargs)
+            prob = 1.0 / (1.0 + np.exp(-np.clip(logits[0].astype(np.float32), -40.0, 40.0)))
+            union_mask = np.maximum(union_mask, prob)
+        return np.clip(union_mask, 0.0, 1.0).astype(np.float32)
+
+    def segment_text(
+        self,
+        image_path: ImageInput,
+        text_prompt: str,
+        exclude_prompt: str | None = None,
+        conf: float = 0.20,
+        detector: str = "florence2",
+        hq_token_only: bool = True,
+        refine_fg: bool = False,
+        threshold: float = 0.5,
+    ) -> dict[str, Any]:
+        """Run open-vocabulary text-to-box detection (Florence-2 VLM or YOLOE) + HQ-SAM segmentation."""
+        image_pil = load_rgb_image(image_path)
+        image_rgb = np.array(image_pil, dtype=np.uint8)
+        t0 = time.perf_counter()
+
+        if detector == "florence2":
+            detections = self.detect_vlm_boxes(
+                image_rgb,
+                text_prompt=text_prompt,
+                exclude_prompt=exclude_prompt,
+            )
+            backend_name = "florence2+hq_sam"
+        else:
+            detections = self.detect_text_boxes(
+                image_rgb,
+                text_prompt=text_prompt,
+                exclude_prompt=exclude_prompt,
+                conf=conf,
+            )
+            backend_name = "yoloe+hq_sam"
+
+        boxes = [b for b, _, _ in detections]
+        mask = self.segment_from_boxes(image_rgb, boxes, backend="hq_sam", hq_token_only=hq_token_only)
+        elapsed = round(time.perf_counter() - t0, 4)
+
+        binary_mask = mask >= threshold
+        cutout_rgba = make_cutout_rgba(
+            image_pil,
+            mask,
+            use_refine_fg=refine_fg,
+            device=self.config.device,
+        )
+        overlay = render_overlay(image_rgb, mask)
+        for box, lbl, sc in detections:
+            x1, y1, x2, y2 = [int(round(v)) for v in box]
+            cv2.rectangle(overlay, (x1, y1), (x2, y2), (0, 255, 100), 2)
+            label_str = lbl if detector == "florence2" else f"{lbl} {sc:.2f}"
+            cv2.putText(
+                overlay,
+                label_str,
+                (x1, max(16, y1 - 6)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.55,
+                (0, 255, 100),
+                2,
+            )
+
+        return {
+            "mask": mask,
+            "binary_mask": binary_mask,
+            "cutout_rgba": cutout_rgba,
+            "overlay": overlay,
+            "detections": detections,
+            "meta": {
+                "mode": "text_prompt",
+                "backend": backend_name,
+                "text_prompt": text_prompt,
+                "exclude_prompt": exclude_prompt,
+                "num_detections": len(detections),
+                "device": self.config.device,
+                "inference_time_s": elapsed,
+                "size": image_pil.size,
+            },
+        }
 
     def _run_birefnet(
         self,

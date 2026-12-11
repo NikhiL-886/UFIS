@@ -2,13 +2,13 @@
 platform linux -- Python 3.11.13, pytest-9.2.0, pluggy-1.7.0 -- /home/mikasa/Projects/UFIS/unified-fine-segmentation/.venv/bin/python
 cachedir: .pytest_cache
 rootdir: /home/mikasa/Projects/UFIS/unified-fine-segmentation
-plugins: anyio-4.16.0
-collecting ... collected 10 items
+plugins: anyio-4.16.0, hydra-core-1.3.8
+collecting ... collected 16 items
 
 tests/test_ufis.py::test_imports PASSED
-tests/test_ufis.py::test_model_load Loading weights:   0%|          | 0/586 [00:00<?, ?it/s]Loading weights: 100%|██████████| 586/586 [00:00<00:00, 13051.59it/s]
+tests/test_ufis.py::test_model_load Loading weights:   0%|          | 0/586 [00:00<?, ?it/s]Loading weights: 100%|██████████| 586/586 [00:00<00:00, 8768.78it/s]
 <All keys matched successfully>
-Device=cuda, load_times={'birefnet': 0.633, 'hq_sam': 0.403}
+Device=cuda, load_times={'birefnet': 0.547, 'hq_sam': 0.449}
 PASSED
 tests/test_ufis.py::test_inference_shape PASSED
 tests/test_ufis.py::test_not_degenerate PASSED
@@ -18,5 +18,182 @@ tests/test_ufis.py::test_cli PASSED
 tests/test_ufis.py::test_video PASSED
 tests/test_ufis.py::test_eval_metrics PASSED
 tests/test_ufis.py::test_app_smoke PASSED
+tests/test_ufis.py::test_prompt_parser PASSED
+tests/test_ufis.py::test_grounding_cat Loading weights:   0%|          | 0/978 [00:00<?, ?it/s]Loading weights: 100%|█████████▉| 975/978 [00:00<00:00, 9748.55it/s]Loading weights: 100%|██████████| 978/978 [00:00<00:00, 9752.90it/s]
+PASSED
+tests/test_ufis.py::test_text_video_10_frames frame loading (JPEG):   0%|          | 0/10 [00:00<?, ?it/s]frame loading (JPEG):  60%|██████    | 6/10 [00:00<00:00, 59.81it/s]frame loading (JPEG): 100%|██████████| 10/10 [00:00<00:00, 60.76it/s]
+propagate in video:   0%|          | 0/6 [00:00<?, ?it/s]propagate in video:  50%|█████     | 3/6 [00:00<00:00, 17.18it/s]propagate in video:  83%|████████▎ | 5/6 [00:00<00:00, 12.79it/s]propagate in video: 100%|██████████| 6/6 [00:00<00:00, 12.46it/s]
+propagate in video:   0%|          | 0/5 [00:00<?, ?it/s]propagate in video:  60%|██████    | 3/5 [00:00<00:00, 17.07it/s]propagate in video: 100%|██████████| 5/5 [00:00<00:00, 12.79it/s]propagate in video: 100%|██████████| 5/5 [00:00<00:00, 13.39it/s]
+PASSED
+tests/test_ufis.py::test_text_video_id_continuity frame loading (JPEG):   0%|          | 0/30 [00:00<?, ?it/s]frame loading (JPEG):  17%|█▋        | 5/30 [00:00<00:00, 45.95it/s]frame loading (JPEG):  37%|███▋      | 11/30 [00:00<00:00, 52.22it/s]frame loading (JPEG):  57%|█████▋    | 17/30 [00:00<00:00, 54.36it/s]frame loading (JPEG):  77%|███████▋  | 23/30 [00:00<00:00, 51.62it/s]frame loading (JPEG):  97%|█████████▋| 29/30 [00:00<00:00, 53.88it/s]frame loading (JPEG): 100%|██████████| 30/30 [00:00<00:00, 53.05it/s]
+propagate in video:   0%|          | 0/16 [00:00<?, ?it/s]propagate in video:  19%|█▉        | 3/16 [00:00<00:00, 17.02it/s]propagate in video:  31%|███▏      | 5/16 [00:00<00:00, 12.74it/s]propagate in video:  44%|████▍     | 7/16 [00:00<00:00, 10.84it/s]propagate in video:  56%|█████▋    | 9/16 [00:00<00:00,  9.67it/s]propagate in video:  62%|██████▎   | 10/16 [00:00<00:00,  9.32it/s]propagate in video:  69%|██████▉   | 11/16 [00:01<00:00,  9.04it/s]propagate in video:  75%|███████▌  | 12/16 [00:01<00:00,  8.83it/s]propagate in video:  81%|████████▏ | 13/16 [00:01<00:00,  8.66it/s]propagate in video:  88%|████████▊ | 14/16 [00:01<00:00,  8.55it/s]propagate in video:  94%|█████████▍| 15/16 [00:01<00:00,  8.46it/s]propagate in video: 100%|██████████| 16/16 [00:01<00:00,  8.38it/s]propagate in video: 100%|██████████| 16/16 [00:01<00:00,  9.44it/s]
+propagate in video:   0%|          | 0/15 [00:00<?, ?it/s]propagate in video:  20%|██        | 3/15 [00:00<00:00, 16.98it/s]propagate in video:  33%|███▎      | 5/15 [00:00<00:00, 12.70it/s]propagate in video:  47%|████▋     | 7/15 [00:00<00:00, 10.82it/s]propagate in video:  60%|██████    | 9/15 [00:00<00:00,  9.67it/s]propagate in video:  67%|██████▋   | 10/15 [00:00<00:00,  9.31it/s]propagate in video:  73%|███████▎  | 11/15 [00:01<00:00,  9.02it/s]propagate in video:  80%|████████  | 12/15 [00:01<00:00,  8.79it/s]propagate in video:  87%|████████▋ | 13/15 [00:01<00:00,  8.63it/s]propagate in video:  93%|█████████▎| 14/15 [00:01<00:00,  8.51it/s]propagate in video: 100%|██████████| 15/15 [00:01<00:00,  8.43it/s]propagate in video: 100%|██████████| 15/15 [00:01<00:00,  9.51it/s]
+PASSED
+tests/test_ufis.py::test_text_video_no_detection frame loading (JPEG):   0%|          | 0/10 [00:00<?, ?it/s]frame loading (JPEG):  70%|███████   | 7/10 [00:00<00:00, 61.63it/s]frame loading (JPEG): 100%|██████████| 10/10 [00:00<00:00, 62.20it/s]
+PASSED
+tests/test_ufis.py::test_cli_video_text_and_ffprobe /home/mikasa/Projects/UFIS/unified-fine-segmentation/.venv/lib/python3.11/site-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+/home/mikasa/Projects/UFIS/unified-fine-segmentation/.venv/lib/python3.11/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+/home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_5m_224 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_5m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+  return register_model(fn_wrapper)
+/home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_11m_224 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_11m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+  return register_model(fn_wrapper)
+/home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_21m_224 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_21m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+  return register_model(fn_wrapper)
+/home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_21m_384 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_21m_384. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+  return register_model(fn_wrapper)
+/home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_21m_512 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_21m_512. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+  return register_model(fn_wrapper)
+frame loading (JPEG):   0%|          | 0/10 [00:00<?, ?it/s]frame loading (JPEG):  60%|██████    | 6/10 [00:00<00:00, 53.30it/s]frame loading (JPEG): 100%|██████████| 10/10 [00:00<00:00, 54.87it/s]
+Loading weights:   0%|          | 0/978 [00:00<?, ?it/s]Loading weights: 100%|██████████| 978/978 [00:00<00:00, 12289.18it/s]
+/home/mikasa/Projects/UFIS/unified-fine-segmentation/.venv/lib/python3.11/site-packages/transformers/models/grounding_dino/processing_grounding_dino.py:95: FutureWarning: The key `labels` is will return integer ids in `GroundingDinoProcessor.post_process_grounded_object_detection` output since v4.51.0. Use `text_labels` instead to retrieve string object names.
+  warnings.warn(self.message, FutureWarning)
+/home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam2/sam2/sam2_video_predictor.py:786: UserWarning: cannot import name '_C' from 'sam2' (/home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam2/sam2/__init__.py)
 
-============================= 10 passed in 15.68s ==============================
+Skipping the post-processing step due to the error above. You can still use SAM 2 and it's OK to ignore the error above, although some post-processing functionality may be limited (which doesn't affect the results in most cases; see https://github.com/facebookresearch/sam2/blob/main/INSTALL.md).
+  pred_masks_gpu = fill_holes_in_mask_scores(
+propagate in video:   0%|          | 0/10 [00:00<?, ?it/s]propagate in video:  30%|███       | 3/10 [00:00<00:00, 17.28it/s]propagate in video:  50%|█████     | 5/10 [00:00<00:00, 12.80it/s]propagate in video:  70%|███████   | 7/10 [00:00<00:00, 10.86it/s]propagate in video:  90%|█████████ | 9/10 [00:00<00:00,  9.68it/s]propagate in video: 100%|██████████| 10/10 [00:00<00:00,  9.32it/s]propagate in video: 100%|██████████| 10/10 [00:00<00:00, 10.37it/s]
+WARNING:imageio_ffmpeg:IMAGEIO FFMPEG_WRITER WARNING: input image is not divisible by macro_block_size=16, resizing from (960, 540) to (960, 544) to ensure video compatibility with most codecs and players. To prevent resizing, make your input image divisible by the macro_block_size or set the macro_block_size to 1 (risking incompatibility).
+WARNING:imageio_ffmpeg:IMAGEIO FFMPEG_WRITER WARNING: input image is not divisible by macro_block_size=16, resizing from (960, 540) to (960, 544) to ensure video compatibility with most codecs and players. To prevent resizing, make your input image divisible by the macro_block_size or set the macro_block_size to 1 (risking incompatibility).
+{
+  "run_id": "cli_tv",
+  "status": "ok",
+  "message": "Tracked 1 object(s) across 10 frames at 2.26 FPS.",
+  "input_path": "/home/mikasa/Projects/UFIS/unified-fine-segmentation/data/samples/video/horse_rider_clip.mp4",
+  "original_prompt": "horse",
+  "parsed_phrases": [
+    "horse"
+  ],
+  "grounding_text": "horse.",
+  "thresholds": {
+    "box_threshold": 0.35,
+    "text_threshold": 0.25
+  },
+  "redetect_every": 10,
+  "stride": 1,
+  "max_frames": 10,
+  "max_resolution": 960,
+  "refine": "none",
+  "parser": "rules",
+  "num_frames": 10,
+  "orig_size": [
+    960,
+    540
+  ],
+  "proc_size": [
+    960,
+    540
+  ],
+  "fps_source": 20.0,
+  "fps_effective": 20.0,
+  "avg_fps": 2.26,
+  "peak_vram_gb": 2.214,
+  "keyframe_detections": [
+    {
+      "frame_idx": 0,
+      "boxes": [
+        [
+          415.82,
+          207.73,
+          471.72,
+          374.54
+        ]
+      ],
+      "scores": [
+        0.8459
+      ],
+      "phrases": [
+        "horse"
+      ]
+    }
+  ],
+  "tracks": [
+    {
+      "id": 1,
+      "phrase": "horse",
+      "first_frame": 0,
+      "last_frame": 9,
+      "num_frames": 10,
+      "mean_confidence": 0.8459
+    }
+  ],
+  "outputs": {
+    "output_dir": "/tmp/pytest-of-mikasa/pytest-2/test_cli_video_text_and_ffprob0/cli_tv",
+    "overlay_mp4": "/tmp/pytest-of-mikasa/pytest-2/test_cli_video_text_and_ffprob0/cli_tv/overlay.mp4",
+    "cutout_mp4": "/tmp/pytest-of-mikasa/pytest-2/test_cli_video_text_and_ffprob0/cli_tv/cutout.mp4",
+    "masks_dir": "/tmp/pytest-of-mikasa/pytest-2/test_cli_video_text_and_ffprob0/cli_tv/masks",
+    "masks_zip": "/tmp/pytest-of-mikasa/pytest-2/test_cli_video_text_and_ffprob0/cli_tv/masks.zip"
+  },
+  "timings": {
+    "extract_s": 0.065,
+    "grounding_s": 1.217,
+    "sam2_s": 1.418,
+    "refine_s": 0.002,
+    "render_s": 0.424,
+    "total_s": 4.418
+  },
+  "hardware": {
+    "platform": "Linux-6.17.9-arch1-1-x86_64-with-glibc2.42",
+    "python_version": "3.11.13",
+    "torch_version": "2.15.0+cu132",
+    "cuda_available": true,
+    "cuda_version": "13.2",
+    "gpu_name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+    "vram_total_gb": 5.67,
+    "vram_free_gb": 4.62,
+    "cpu_count": 12
+  },
+  "versions": {
+    "torch": "2.15.0+cu132",
+    "transformers": "5.27.0",
+    "sam2": "1.0"
+  }
+}
+PASSED
+
+=============================== warnings summary ===============================
+tests/test_ufis.py::test_imports
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/.venv/lib/python3.11/site-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+    warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+
+tests/test_ufis.py::test_imports
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/.venv/lib/python3.11/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+    warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+
+tests/test_ufis.py::test_imports
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_5m_224 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_5m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_ufis.py::test_imports
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_11m_224 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_11m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_ufis.py::test_imports
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_21m_224 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_21m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_ufis.py::test_imports
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_21m_384 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_21m_384. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_ufis.py::test_imports
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam-hq/segment_anything/modeling/tiny_vit_sam.py:662: UserWarning: Overwriting tiny_vit_21m_512 in registry with segment_anything.modeling.tiny_vit_sam.tiny_vit_21m_512. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_ufis.py::test_grounding_cat
+tests/test_ufis.py::test_text_video_10_frames
+tests/test_ufis.py::test_text_video_id_continuity
+tests/test_ufis.py::test_text_video_no_detection
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/.venv/lib/python3.11/site-packages/transformers/models/grounding_dino/processing_grounding_dino.py:95: FutureWarning: The key `labels` is will return integer ids in `GroundingDinoProcessor.post_process_grounded_object_detection` output since v4.51.0. Use `text_labels` instead to retrieve string object names.
+    warnings.warn(self.message, FutureWarning)
+
+tests/test_ufis.py::test_text_video_10_frames
+tests/test_ufis.py::test_text_video_id_continuity
+  /home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam2/sam2/sam2_video_predictor.py:786: UserWarning: cannot import name '_C' from 'sam2' (/home/mikasa/Projects/UFIS/unified-fine-segmentation/third_party/sam2/sam2/__init__.py)
+  
+  Skipping the post-processing step due to the error above. You can still use SAM 2 and it's OK to ignore the error above, although some post-processing functionality may be limited (which doesn't affect the results in most cases; see https://github.com/facebookresearch/sam2/blob/main/INSTALL.md).
+    pred_masks_gpu = fill_holes_in_mask_scores(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 16 passed, 13 warnings in 40.27s =======================

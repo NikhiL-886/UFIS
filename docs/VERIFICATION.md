@@ -69,5 +69,33 @@ Verified HTTP `200` response at `http://127.0.0.1:7860/`.
 ## Fallbacks, Skips, and Notes
 - **Evaluation dataset subset:** Instead of downloading multi-GB full Google Drive archives for DIS5K/COD/P3M-10K/DUTS, 48 labelled pairs (12 per task) were fetched from the official benchmark splits mirrored on Hugging Face (`nobg/DIS5K`, `nobg/NC4K`, `nobg/P3M-10K`, `nobg/DUTS`).
 - **Gradio sharing:** Gradio was verified on `http://127.0.0.1:7860` (`share=False`); public tunnel links are not enabled by default.
-- **Temporal consistency:** Video segmentation runs independent per-frame inference; temporal smoothing/tracking is not implemented.
+- **Temporal consistency:** Video segmentation in the original baseline runs independent per-frame inference; temporal propagation is now provided in the new text-prompted pipeline below.
 - **Third-party patches:** None required (`docs/patches/` is empty).
+
+---
+
+## Text-Prompted Video Segmentation Verification (Grounding DINO + SAM 2.1)
+
+- **Environment Versions:** Python `3.11.13`, PyTorch `2.15.0+cu132`, CUDA `13.2`, `transformers 5.27.0`, `sam-2 1.0`, `hydra-core 1.3.8`, `gradio 6.33.0`, GPU `NVIDIA GeForce RTX 3050 6GB Laptop GPU` (`5.67 GB` VRAM).
+- **Third-Party Pins (`third_party/`):** `Grounded-SAM-2` (`b7a9c29f`), `GroundingDINO` (`856dde20`), `sam2` (`2b90b9f5`, editable install with `SAM2_BUILD_CUDA=0`; benign fallback warning when skipping optional `_C` hole-filling kernel).
+- **Optional SAM 3 Backend:** Skipped due to gated weights (custom SAM License) and local 6 GB VRAM / disk constraints.
+
+### Verified Commands & Results
+
+1. **Test Suite (`make test`):**
+   ```bash
+   make test
+   ```
+   Observed **`16 passed, 13 warnings in 40.27s`** logged in [docs/test_log.txt](test_log.txt), covering all 9 core image/baseline tests plus `test_app_smoke` (5-tab Gradio verification), `test_prompt_parser`, `test_grounding_cat`, `test_text_video_10_frames`, `test_text_video_id_continuity`, `test_text_video_no_detection`, and `test_cli_video_text_and_ffprobe` (`ffprobe` confirms `nb_frames=10`).
+2. **Video Benchmark (`make eval-text-video`):**
+   ```bash
+   make eval-text-video
+   ```
+   Completed cleanly (14m14s total across 9 sample runs, 3 BiRefNet baselines, 6 DAVIS val sequences, 3 refine ablations, and 4 failure cases), writing `outputs/text_video_eval/video_eval_summary.md`, CSVs, and contact sheets.
+3. **End-to-End CLI Demo (`make demo-text-video`):**
+   ```bash
+   make demo-text-video
+   ```
+   Generates `overlay.mp4`, `cutout.mp4`, `masks/*.png`, `masks.zip`, and `result.json` in `outputs/text_video/demo_run/`.
+4. **5-Tab Gradio App Smoke Check (`python -m src.app`):**
+   Verified HTTP `200` launch response and 5 tabs including `Text-prompt video` and `Video (no prompt, baseline)`.

@@ -19,17 +19,27 @@ weights/
 
 # Large evaluation datasets (downloaded via setup / eval scripts)
 data/eval/
+data/eval_davis/
 *.zip
 *.tar.gz
 
 # Cloned third_party repos (cloned by setup.sh with pinned commits)
 third_party/
 
-# Large generated per-image output dumps (keep comparisons/, video/, and eval tables)
+# Video files & large generated per-frame output dumps
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+*.ogv
 outputs/masks/
 outputs/cutouts/
 outputs/overlays/
 outputs/demo/
+outputs/text_video/
+outputs/text_video_eval/*_runs/
+outputs/text_video_eval/refine_ablation/
 
 # Temporary / OS files
 .DS_Store

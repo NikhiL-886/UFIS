@@ -46,6 +46,16 @@
 - **Low-contrast foreground (`thin_dis5k_02`, IoU `0.147`):** Cream canvas tote blends into cream curtain; BiRefNet segments only dark straps.
 
 ## Slide 10 — Limitations, Future Work & References
-- **Limitations:** Per-frame video jitter (no temporal propagation), lite `768x768` trade-off vs `BiRefNet_HR`, no automatic-to-prompt cascade yet.
-- **Future Work:** Add optical-flow / SAM-2 temporal propagation for video; auto-propose boxes from saliency/GroundingDINO to HQ-SAM on camouflage.
-- **References:** Zheng et al. (BiRefNet, CAAI AIR 2024), Ke et al. (HQ-SAM, NeurIPS 2023), Kirillov et al. (SAM, 2023), DIS5K, NC4K, P3M-10K, DUTS.
+- **Limitations:** Image-only cascade not automatic, `768x768` lite backbone trade-off vs `BiRefNet_HR`, phrase grounding lacks relational/counting logic and struggles under dense occlusion (`bmx-trees`, `police_crowd`).
+- **Future Work:** Add larger SAM 2.1 / SAM 3 backends when >12 GB VRAM is available; add VLM-backed relational filtering behind `--parser llm`.
+- **References:** Zheng et al. (BiRefNet, CAAI AIR 2024), Ke et al. (HQ-SAM, NeurIPS 2023), Kirillov et al. (SAM, 2023), Liu et al. (Grounding DINO, 2023), Ravi et al. (SAM 2, 2024), Ren et al. (Grounded-SAM-2, 2024), DAVIS 2017, DIS5K, NC4K, P3M-10K, DUTS.
+
+## Slide 11 — Text-Prompted Video Segmentation Pipeline
+- **Goal:** Replace fixed frame-by-frame video with natural-language prompting (`"horse"`, `"boy, bicycle, and helmet"`) and persistent object IDs (`Text-prompt video` tab + `video-text` CLI; old pipeline preserved as `Video (no prompt, baseline)`).
+- **Architecture:** `prompt_parser.py` -> `grounding.py` (`IDEA-Research/grounding-dino-tiny` every `N` frames) -> NMS + mask/box IoU continuous-ID matching -> `SAM 2.1` (`sam2.1_hiera_tiny`) backward & forward propagation with chunking & CPU offload -> `overlay.mp4`, `cutout.mp4`, `masks.zip`, `result.json`.
+- **Optional Edge Refinement (`--refine`):** Crop-wise `hqsam` (+0.0252 `ftf_IoU`, 2.31 FPS) or `birefnet` (-0.1921 `ftf_IoU`, 1.77 FPS) vs default `none` (3.93 FPS on 60f `sample_clip`).
+
+## Slide 12 — Text-Prompted Video Results (RTX 3050 6 GB)
+- **DAVIS 2017 Val Subset (6 sequences, zero-shot prompts):** Mean **`J = 0.8641`**, Mean **`F = 0.9164`**, Mean **`J&F = 0.8903`** (`dog 0.9745`, `blackswan 0.9728`, `cows 0.9506`, `camel 0.8524`, `bmx-trees 0.8061`, `car-roundabout 0.7853`) at `2.22–2.24 GB` peak VRAM.
+- **Temporal Stability vs BiRefNet Baseline:** Higher stability on multi-object and selective scenes (`0.8244` vs `0.7765` on `sample_clip.mp4`; `0.8413` vs `0.5918` isolating `"the moving car"` on `street_traffic_clip.mp4`).
+- **Known Failure Modes Documented:** Relational prompts (`"left of"`), dense look-alike crowds (`police_crowd`), high detection thresholds dropping occluded people, and heavy tree-trunk occlusion (`bmx-trees`).

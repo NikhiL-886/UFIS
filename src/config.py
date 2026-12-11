@@ -16,6 +16,9 @@ THIRD_PARTY_DIR = PROJECT_ROOT / "third_party"
 BIREFNET_DIR = THIRD_PARTY_DIR / "BiRefNet"
 SAM_HQ_DIR = THIRD_PARTY_DIR / "sam-hq"
 SAM_DIR = THIRD_PARTY_DIR / "segment-anything"
+SAM2_DIR = THIRD_PARTY_DIR / "sam2"
+GROUNDING_DINO_DIR = THIRD_PARTY_DIR / "GroundingDINO"
+GROUNDED_SAM2_DIR = THIRD_PARTY_DIR / "Grounded-SAM-2"
 
 WEIGHTS_DIR = PROJECT_ROOT / "weights"
 HF_CACHE_DIR = WEIGHTS_DIR / "hf_cache"
@@ -60,6 +63,11 @@ class RuntimeConfig:
     hq_sam_checkpoint: Path
     sam_model_type: str
     sam_checkpoint: Path
+    yoloe_checkpoint: Path
+    florence_model_id: str = "florence-community/Florence-2-base-ft"
+    grounding_dino_model_id: str = "IDEA-Research/grounding-dino-tiny"
+    sam2_checkpoint: Path = WEIGHTS_DIR / "sam2.1_hiera_tiny.pt"
+    sam2_config: str = "configs/sam2.1/sam2.1_hiera_t.yaml"
     batch_size: int = 1
 
     @classmethod
@@ -103,5 +111,10 @@ class RuntimeConfig:
             hq_sam_checkpoint=hq_ckpt,
             sam_model_type="vit_b",
             sam_checkpoint=WEIGHTS_DIR / "sam_vit_b_01ec64.pth",
+            yoloe_checkpoint=WEIGHTS_DIR / "yoloe-11s-seg.pt",
+            florence_model_id=os.environ.get("UFIS_FLORENCE_MODEL", "florence-community/Florence-2-base-ft"),
+            grounding_dino_model_id=os.environ.get("UFIS_GROUNDING_DINO_MODEL", "IDEA-Research/grounding-dino-tiny"),
+            sam2_checkpoint=WEIGHTS_DIR / "sam2.1_hiera_tiny.pt",
+            sam2_config="configs/sam2.1/sam2.1_hiera_t.yaml",
             batch_size=1,
         )

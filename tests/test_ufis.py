@@ -14,6 +14,8 @@ import pytest
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 
 def _find_sample_image(tmp_path: Path) -> Path:
@@ -202,9 +204,174 @@ def test_eval_metrics():
 
 
 def test_app_smoke():
-    """10. Gradio app builds without exceptions."""
+    """10. Gradio app builds with the Text-prompt video and baseline tabs without exceptions."""
     import gradio as gr
     from src.app import build_app
 
     app = build_app()
     assert isinstance(app, gr.Blocks)
+    cfg = app.get_config_file()
+    tab_labels = [
+        c.get("props", {}).get("label")
+        for c in cfg.get("components", [])
+        if c.get("type") == "tabitem"
+    ]
+    assert "Text-prompt video" in tab_labels
+    assert "Video (no prompt, baseline)" in tab_labels
+
+
+def test_prompt_parser():
+    """11. prompt_parser extracts phrases, formats Grounding DINO text, and validates length."""
+    from src.prompt_parser import format_for_grounding, parse
+
+    phrases = parse("segment the red car and the person")
+    assert phrases == ["red car", "person"]
+    assert format_for_grounding(phrases) == "red car. person."
+
+    with pytest.raises(ValueError, match="empty|Empty"):
+        parse("   ")
+
+    with pytest.raises(ValueError, match="too long|limit"):
+        parse("car " * 300)
+
+
+def test_grounding_cat():
+    """12. Grounding DINO detects 'cat' inside bounds on portrait_00.jpg."""
+    from src.grounding import detect
+
+    img_path = PROJECT_ROOT / "data" / "samples" / "portrait" / "portrait_00.jpg"
+    im = Image.open(img_path).convert("RGB")
+    w, h = im.size
+    boxes, scores, phrases = detect(im, ["cat"], box_threshold=0.35, text_threshold=0.25)
+
+    assert len(boxes) >= 1
+    assert len(boxes) == len(scores) == len(phrases)
+    for x1, y1, x2, y2 in boxes:
+        assert 0.0 <= x1 < x2 <= float(w)
+        assert 0.0 <= y1 < y2 <= float(h)
+
+
+def test_text_video_10_frames(tmp_path: Path):
+    """13. Text-prompted video segmentation writes valid HxW masks for every frame."""
+    from src.text_video import run_text_video
+
+    clip = PROJECT_ROOT / "data" / "samples" / "video" / "sample_clip.mp4"
+    out_dir = tmp_path / "tv_10f"
+    res = run_text_video(
+        input_path=clip,
+        prompt="bicycle",
+        output_dir=out_dir,
+        max_frames=10,
+        redetect_every=5,
+    )
+    assert res["status"] == "ok"
+    assert res["num_frames"] == 10
+    assert len(res["tracks"]) >= 1
+
+    orig_w, orig_h = res["orig_size"]
+    masks_dir = Path(res["outputs"]["masks_dir"])
+    mask_files = sorted(masks_dir.glob("frame_*_id_*.png"))
+    assert len(mask_files) >= 10
+
+    non_empty = 0
+    for f_idx in range(10):
+        frame_masks = sorted(masks_dir.glob(f"frame_{f_idx:05d}_id_*.png"))
+        assert len(frame_masks) >= 1, f"Expected mask at frame {f_idx}"
+        for mf in frame_masks:
+            arr = np.array(Image.open(mf).convert("L"))
+            assert arr.shape == (orig_h, orig_w)
+            assert set(np.unique(arr).tolist()).issubset({0, 255})
+            if (arr > 0).any():
+                non_empty += 1
+    assert non_empty >= 1
+
+
+def test_text_video_id_continuity(tmp_path: Path):
+    """14. Single-object sample maintains a consistent object ID across re-detection intervals."""
+    from src.text_video import run_text_video
+
+    clip = PROJECT_ROOT / "data" / "samples" / "video" / "horse_rider_clip.mp4"
+    out_dir = tmp_path / "tv_continuity"
+    res = run_text_video(
+        input_path=clip,
+        prompt="horse",
+        output_dir=out_dir,
+        max_frames=30,
+        redetect_every=15,
+    )
+    assert res["status"] == "ok"
+    assert len(res["tracks"]) == 1
+    tr = res["tracks"][0]
+    assert tr["id"] == 1
+    assert tr["first_frame"] == 0
+    assert tr["last_frame"] >= 25
+    assert tr["num_frames"] >= 25
+
+
+def test_text_video_no_detection(tmp_path: Path):
+    """15. Absent prompt returns graceful no_detections status without crashing."""
+    from src.text_video import run_text_video
+
+    clip = PROJECT_ROOT / "data" / "samples" / "video" / "sample_clip.mp4"
+    out_dir = tmp_path / "tv_nodet"
+    res = run_text_video(
+        input_path=clip,
+        prompt="giraffe",
+        output_dir=out_dir,
+        max_frames=10,
+        redetect_every=5,
+    )
+    assert res["status"] == "no_detections"
+    assert "No objects matched" in res["message"]
+    assert res["tracks"] == []
+    assert Path(res["outputs"]["overlay_mp4"]).exists()
+
+
+def test_cli_video_text_and_ffprobe(tmp_path: Path):
+    """16. CLI video-text runs end-to-end and writes a playable 10-frame overlay.mp4 + result.json."""
+    clip = PROJECT_ROOT / "data" / "samples" / "video" / "horse_rider_clip.mp4"
+    out_dir = tmp_path / "cli_tv"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "src.cli",
+            "video-text",
+            "--input",
+            str(clip),
+            "--prompt",
+            "horse",
+            "--max-frames",
+            "10",
+            "--redetect-every",
+            "10",
+            "--refine",
+            "none",
+            "--output",
+            str(out_dir),
+        ],
+        check=True,
+    )
+    overlay = out_dir / "overlay.mp4"
+    result_json = out_dir / "result.json"
+    assert overlay.exists() and overlay.stat().st_size > 0
+    assert result_json.exists() and result_json.stat().st_size > 0
+
+    probe = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=codec_name,nb_frames",
+            "-of",
+            "default=noprint_wrappers=1",
+            str(overlay),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "nb_frames=10" in probe.stdout

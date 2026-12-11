@@ -1,0 +1,5 @@
+case,clip,prompt,status,num_tracks,contact_sheet,note
+failure_01_relational,horse_rider_clip.mp4,the person left of the brown horse,ok,2,outputs/text_video_eval/failure_01_relational.png,Relational spatial phrasing: Grounding DINO grounds nouns/phrases without spatial relation reasoning.
+failure_02_absent_or_high_thresh,street_traffic_clip.mp4,person,ok,4,outputs/text_video_eval/failure_02_absent_or_high_thresh.png,Overly high box_threshold=0.65 drops mid-confidence or partially occluded pedestrians.
+failure_03_lookalike_crowd,police_crowd_clip.mp4,police officer,ok,7,outputs/text_video_eval/failure_03_lookalike_crowd.png,Look-alike dense crowd + rapid motion causes overlapping tracks and ID churn.
+failure_04_bmx_heavy_occlusion,bmx-trees.mp4,person and bicycle,ok,3,outputs/text_video_eval/failure_04_bmx_heavy_occlusion.png,Heavy tree-trunk occlusion splits thin bicycle parts or shifts ID when re-emerging.

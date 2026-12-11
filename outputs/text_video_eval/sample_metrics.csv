@@ -1,0 +1,10 @@
+clip,scenario,level,prompt,frames,num_tracks,track_ftf_iou,union_ftf_iou,avg_fps,peak_vram_gb,baseline_ftf_iou,baseline_avg_fps
+horse_rider_clip.mp4,one object,simple,horse,120,1,0.8088,0.8088,4.86,2.227,0.8657,5.95
+horse_rider_clip.mp4,one object,attribute,the brown horse,120,1,0.8087,0.8087,5.25,2.225,0.8657,5.95
+horse_rider_clip.mp4,one object,multi_object,horse and person,120,3,0.8335,0.8335,3.0,2.239,0.8657,5.95
+sample_clip.mp4,several objects,simple,bicycle,120,1,0.816,0.816,5.57,1.967,0.7765,6.21
+sample_clip.mp4,several objects,attribute,the boy,120,1,0.8004,0.8004,5.59,1.968,0.7765,6.21
+sample_clip.mp4,several objects,multi_object,"boy, bicycle, and helmet",120,3,0.7867,0.8244,3.15,1.978,0.7765,6.21
+street_traffic_clip.mp4,object entering mid-video and partial occlusion,simple,bicycle,120,1,0.6213,0.6146,5.4,2.226,0.5918,6.0
+street_traffic_clip.mp4,object entering mid-video and partial occlusion,attribute,the moving car,120,1,0.8413,0.8413,5.32,2.226,0.5918,6.0
+street_traffic_clip.mp4,object entering mid-video and partial occlusion,multi_object,person and bicycle,120,22,0.5966,0.6917,0.64,2.288,0.5918,6.0

@@ -1,0 +1,73 @@
+{
+  "clips": [
+    {
+      "clip": "data/samples/video/horse_rider_clip.mp4",
+      "duration_s": 6.0,
+      "fps": 20,
+      "num_frames": 120,
+      "scenario": "one object",
+      "description": "Single moving horse with rider jumping across an arena obstacle.",
+      "source": "Wikimedia Commons (File:Horse riding at Stiegl 2011 01.ogv, CC BY-SA 3.0)",
+      "prompts": [
+        {
+          "level": "simple",
+          "prompt": "horse"
+        },
+        {
+          "level": "attribute",
+          "prompt": "the brown horse"
+        },
+        {
+          "level": "multi_object",
+          "prompt": "horse and person"
+        }
+      ]
+    },
+    {
+      "clip": "data/samples/video/sample_clip.mp4",
+      "duration_s": 6.0,
+      "fps": 20,
+      "num_frames": 120,
+      "scenario": "several objects",
+      "description": "Boy riding a bicycle while wearing a helmet.",
+      "source": "Wikimedia Commons (listed in data/samples/SOURCES.md)",
+      "prompts": [
+        {
+          "level": "simple",
+          "prompt": "bicycle"
+        },
+        {
+          "level": "attribute",
+          "prompt": "the boy"
+        },
+        {
+          "level": "multi_object",
+          "prompt": "boy, bicycle, and helmet"
+        }
+      ]
+    },
+    {
+      "clip": "data/samples/video/street_traffic_clip.mp4",
+      "duration_s": 6.0,
+      "fps": 20,
+      "num_frames": 120,
+      "scenario": "object entering mid-video and partial occlusion",
+      "description": "Urban pedestrian street with bicycles and vehicles passing and partially occluding pedestrians.",
+      "source": "Wikimedia Commons (File:Emergency service vehicle in Ljubljana Centre.ogv, CC BY-SA 3.0)",
+      "prompts": [
+        {
+          "level": "simple",
+          "prompt": "bicycle"
+        },
+        {
+          "level": "attribute",
+          "prompt": "the moving car"
+        },
+        {
+          "level": "multi_object",
+          "prompt": "person and bicycle"
+        }
+      ]
+    }
+  ]
+}
